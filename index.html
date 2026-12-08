@@ -6,7 +6,6 @@
     <title>직업능력개발 관련 사이트 정리</title>
     <link rel="stylesheet" href="https://cloudflare.com">
     <link href="https://googleapis.com" rel="stylesheet">
-    <script src="https://unpkg.com"></script>
     <style>
         :root {
             --primary-color: #4f46e5;
@@ -346,9 +345,106 @@
     </div>
 
     <script>
-        const SUPABASE_URL = 'https://supabase.co';
+                const SUPABASE_URL = 'https://supabase.co';
         const SUPABASE_ANON_KEY = 'sb_publishable_tBQ1FFyCEKJvqMXmhx75cQ_Iz5F1oN4';
-        const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // 외부 CDN 없이 순수 fetch로 동작하는 경량 Supabase 클라이언트
+        const db = (function() {
+            let accessToken = localStorage.getItem('sb_admin_token') || '';
+
+            function headers(extra) {
+                const h = {
+                    'apikey': SUPABASE_ANON_KEY,
+                    'Authorization': 'Bearer ' + (accessToken || SUPABASE_ANON_KEY),
+                    'Content-Type': 'application/json'
+                };
+                return Object.assign(h, extra || {});
+            }
+
+            return {
+                auth: {
+                    getSession: async function() {
+                        if (!accessToken) return { data: { session: null } };
+                        const res = await fetch(SUPABASE_URL + '/auth/v1/user', { headers: headers() });
+                        if (!res.ok) {
+                            accessToken = '';
+                            localStorage.removeItem('sb_admin_token');
+                            return { data: { session: null } };
+                        }
+                        return { data: { session: { access_token: accessToken } } };
+                    },
+                    signInWithPassword: async function(creds) {
+                        const res = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
+                            method: 'POST',
+                            headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ email: creds.email, password: creds.password })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) return { error: { message: data.error_description || data.msg || '로그인 실패' } };
+                        accessToken = data.access_token;
+                        localStorage.setItem('sb_admin_token', accessToken);
+                        return { data: data, error: null };
+                    },
+                    signOut: async function() {
+                        accessToken = '';
+                        localStorage.removeItem('sb_admin_token');
+                    }
+                },
+                from: function(table) {
+                    const base = SUPABASE_URL + '/rest/v1/' + table;
+                    return {
+                        select: function() {
+                            return {
+                                order: function() {
+                                    return {
+                                        order: async function() {
+                                            const res = await fetch(base + '?select=*&order=sort_order.asc,id.asc', { headers: headers() });
+                                            const data = await res.json();
+                                            return res.ok ? { data: data, error: null } : { data: null, error: data };
+                                        }
+                                    };
+                                }
+                            };
+                        },
+                        insert: async function(rows) {
+                            const res = await fetch(base, {
+                                method: 'POST',
+                                headers: headers({ 'Prefer': 'return=representation' }),
+                                body: JSON.stringify(rows)
+                            });
+                            return res.ok ? { error: null } : { error: await res.json() };
+                        },
+                        update: function(values) {
+                            return {
+                                eq: async function(col, val) {
+                                    const res = await fetch(base + '?' + col + '=eq.' + encodeURIComponent(val), {
+                                        method: 'PATCH',
+                                        headers: headers({ 'Prefer': 'return=representation' }),
+                                        body: JSON.stringify(values)
+                                    });
+                                    return res.ok ? { error: null } : { error: await res.json() };
+                                }
+                            };
+                        },
+                        delete: function() {
+                            return {
+                                eq: async function(col, val) {
+                                    const res = await fetch(base + '?' + col + '=eq.' + encodeURIComponent(val), {
+                                        method: 'DELETE',
+                                        headers: headers()
+                                    });
+                                    return res.ok ? { error: null } : { error: await res.json() };
+                                }
+                            };
+                        }
+                    };
+                },
+                channel: function() {
+                    return { on: function() { return this; }, subscribe: function() { return this; } };
+                }
+            };
+        })();
+
 
         const CATEGORY_ORDER = [
             { key: 'government', name: '정부·공공기관' },
