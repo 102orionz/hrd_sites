@@ -475,9 +475,12 @@
             const step = parseInt(img.dataset.step || '0', 10);
             if (step === 0 && domain) {
                 img.dataset.step = '1';
-                img.src = 'https://duckduckgo.com' + domain + '.ico';
+                img.src = './icons/' + domain + '.png';
             } else if (step === 1 && domain) {
                 img.dataset.step = '2';
+                img.src = 'https://' + domain + '/favicon.ico';
+            } else if (step === 2 && domain) {
+                img.dataset.step = '3';
                 img.src = 'https://google.com' + domain + '&sz=64';
             } else {
                 img.parentElement.innerHTML = '<span class="favicon-fallback">' + escapeHtml(fallbackText) + '</span>';
@@ -544,7 +547,7 @@
 
         function createCardHTML(site) {
             const domain = getDomain(site.url);
-            const primaryFavicon = site.favicon || (domain ? 'https://' + domain + '/favicon.ico' : '');
+            const primaryFavicon = domain ? './icons/' + domain + '.ico' : (site.favicon || '');
             const fallbackChar = (site.title || '?').trim().charAt(0);
             const tags = Array.isArray(site.tags) ? site.tags : [];
 
