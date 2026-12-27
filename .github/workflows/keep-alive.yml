@@ -1,0 +1,24 @@
+name: Keep Supabase Alive
+
+on:
+  schedule:
+    # 5일마다 UTC 00:00 (한국 시간 오전 9시)에 자동 실행
+    - cron: '0 0 */5 * *'
+  workflow_dispatch: # GitHub 웹페이지에서 수동으로 즉시 실행 테스트 가능
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase hrd_sites table
+        run: |
+          RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" \
+            -X GET "https://supabase.co" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}")
+          
+          echo "HTTP Status Code: $RESPONSE"
+          if [ "$RESPONSE" -ne 200 ]; then
+            echo "Failed to ping Supabase!"
+            exit 1
+          fi
