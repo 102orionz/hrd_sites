@@ -13,10 +13,10 @@ jobs:
       - name: Ping Supabase hrd_sites table
         run: |
           RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" \
-            -X GET "https://supabase.co" \
+            -X GET "https://kzxqxnzaejrijccfvael.supabase.co/rest/v1/hrd_sites?select=*&limit=1" \
             -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
             -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}")
-          
+
           echo "HTTP Status Code: $RESPONSE"
           if [ "$RESPONSE" -ne 200 ]; then
             echo "Failed to ping Supabase!"
